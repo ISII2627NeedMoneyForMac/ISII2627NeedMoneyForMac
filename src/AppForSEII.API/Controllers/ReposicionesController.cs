@@ -205,19 +205,8 @@ public async Task<ActionResult> GetDetailsForReposiciones(int id)
             };
 
             // Crea la entidad Reposicion
-            var reposicion = new Reposicion
-            {
-                // Fecha y hora actuales
-                FechaReposicion = DateTime.Now,
-                // Comentario escrito por el usuario
-                Comentario = reposicionForCreate.Comentario,
-                // Usuario que realiza la reposición
-                Usuario = user,
-                // Método de pago creado arriba
-                MetodoPago = metodoPago,
-                // Lista vacía de items que se irá rellenando
-                ReposicionItems = new List<ReposicionItem>()
-            };
+            var reposicion = new Reposicion(DateTime.Now, user!, metodoPago,
+                reposicionForCreate.Comentario, new List<ReposicionItem>());
 
             // Recorre cada item (libro + cantidad) recibido
             foreach (var item in reposicionForCreate.ReposicionItems)
@@ -237,15 +226,7 @@ public async Task<ActionResult> GetDetailsForReposiciones(int id)
                     // la reposición todavía no existe en la base de datos y no tiene un Id válido,
                     // así que relacionamos el item con el objeto reposicion
                     // Crea el item y lo añade a la lista de la reposición
-                    reposicion.ReposicionItems!.Add(new ReposicionItem
-                    {
-                        // Id del libro repuesto
-                        LibroId = libro.Id,
-                        // Enlaza con el objeto reposicion (EF resolverá el Id al guardar)
-                        Reposicion = reposicion,
-                        // Cantidad que se repone
-                        CantidadReposicion = item.CantidadReposicion
-                    });
+                    reposicion.ReposicionItems!.Add(new ReposicionItem(libro, reposicion, item.CantidadReposicion));
 
                     // completamos el item con los datos reales del libro
                     // Título real del libro (el cliente no puede falsearlo)

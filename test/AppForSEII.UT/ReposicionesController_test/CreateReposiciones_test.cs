@@ -33,11 +33,9 @@ namespace AppForSEII.UT.ReposicionesController_test
             // Libro(titulo, autor, fechaLanzamiento, precioCompra, precioReposicion, stock, tipoLibro)
             var libros = new List<Libro>(){
                 // libro 1: sin stock, se puede reponer
-                new Libro(_libro1Titulo, _libro1Autor, new DateTime(2011, 10, 20), 15.0m, 10.0m, 0, "Tapa dura")
-                    { Genero = genero, Editorial = editorial },
+                new Libro(_libro1Titulo, _libro1Autor, new DateTime(2011, 10, 20), 15.0m, 10.0m, 0, "Tapa dura", genero, editorial),
                 // libro 2: con stock
-                new Libro(_libro2Titulo, _libro2Autor, new DateTime(1988, 02, 23), 20.0m, 15.0m, 3, "Tapa blanda")
-                    { Genero = genero, Editorial = editorial },
+                new Libro(_libro2Titulo, _libro2Autor, new DateTime(1988, 02, 23), 20.0m, 15.0m, 3, "Tapa blanda", genero, editorial),
             };
 
             // Crea el usuario de prueba (id "2", nombre, apellidos juntos y nombre de usuario)
