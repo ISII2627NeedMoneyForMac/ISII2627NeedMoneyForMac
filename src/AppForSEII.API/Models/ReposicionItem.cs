@@ -8,14 +8,22 @@ namespace AppForSEII.API.Models
     [PrimaryKey(nameof(ReposicionId), nameof(LibroId))]
     public class ReposicionItem
     {
-        public ReposicionItem()
-        {
-        }
+        public ReposicionItem() { }
 
         public ReposicionItem(int reposicionId, int libroId, int cantidadReposicion)
         {
             ReposicionId = reposicionId;
             LibroId = libroId;
+            CantidadReposicion = cantidadReposicion;
+        }
+
+        // Constructor con las relaciones: recibe el libro y la reposición a la que pertenece el item
+        public ReposicionItem(Libro libro, Reposicion reposicion, int cantidadReposicion)
+        {
+            Libro = libro;
+            LibroId = libro.Id;
+            Reposicion = reposicion;
+            ReposicionId = reposicion.Id;
             CantidadReposicion = cantidadReposicion;
         }
 

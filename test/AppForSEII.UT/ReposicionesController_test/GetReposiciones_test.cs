@@ -21,13 +21,9 @@ namespace AppForSEII.UT.ReposicionesController_test
             // Lista de libros que se guardarán en la BD
             var libros = new List<Libro>(){
                 // Libro 1: stock 0, precio de reposición 10
-                new Libro("El señor de los anillos", "Tolkien", new DateTime(2011, 10, 20), 15.0m, 10.0m, 0, "Tapa dura")
-                    // Asigna género y editorial mediante inicializador de objeto
-                    { Genero = genero, Editorial = editorial },
+                new Libro("El señor de los anillos", "Tolkien", new DateTime(2011, 10, 20), 15.0m, 10.0m, 0, "Tapa dura", genero, editorial),
                 // Libro 2: stock 0, precio de reposición 15
-                new Libro("La naranja mecánica", "Burgess", new DateTime(1988, 02, 23), 20.0m, 15.0m, 0, "Tapa blanda")
-                    // Asigna género y editorial
-                    { Genero = genero, Editorial = editorial },
+                new Libro("La naranja mecánica", "Burgess", new DateTime(1988, 02, 23), 20.0m, 15.0m, 0, "Tapa blanda", genero, editorial),
             };
 
             // El controller separa Surname en Apellido1 y Apellido2 por el primer espacio
@@ -37,31 +33,10 @@ namespace AppForSEII.UT.ReposicionesController_test
             user.PhoneNumber = "600123456";
 
             // Crea una reposición ya existente en la BD (tendrá Id 1)
-            var reposicion = new Reposicion
-            {
-                // Fecha actual
-                FechaReposicion = DateTime.Now,
-                // Total de la reposición
-                PrecioTotal = 50.0m, // 5 unidades x 10.0
-                // Comentario de la reposición
-                Comentario = "Reposición de libros agotados",
-                // Usuario que hizo la reposición
-                Usuario = user,
-                // Método de pago Visa (número de tarjeta y fecha de caducidad a 2 años)
-                MetodoPago = new Visa("4111111111111111", DateTime.Today.AddYears(2)),
-                // Lista vacía de items que se rellena justo debajo
-                ReposicionItems = new List<ReposicionItem>()
-            };
+            var reposicion = new Reposicion(DateTime.Now, user, new Visa("4111111111111111", DateTime.Today.AddYears(2)),
+                "Reposición de libros agotados", new List<ReposicionItem>());
             // Añade un item a la reposición
-            reposicion.ReposicionItems.Add(new ReposicionItem
-            {
-                // Libro repuesto: el libro 1
-                Libro = libros[0],
-                // Enlaza el item con su reposición
-                Reposicion = reposicion,
-                // Se reponen 5 unidades
-                CantidadReposicion = 5
-            });
+            reposicion.ReposicionItems.Add(new ReposicionItem(libros[0], reposicion, 5));
 
             // Añade el usuario al contexto
             _context.ApplicationUsers.Add(user);
@@ -174,31 +149,10 @@ namespace AppForSEII.UT.ReposicionesController_test
                 : new PayPal();
 
             // Crea la segunda reposición
-            var reposicion = new Reposicion
-            {
-                // Fecha actual
-                FechaReposicion = DateTime.Now,
-                // Total de la reposición
-                PrecioTotal = 10.0m,
-                // Comentario de la reposición
-                Comentario = "Reposición con otro método de pago",
-                // Usuario existente
-                Usuario = user,
-                // Método de pago elegido en el test
-                MetodoPago = metodoPago,
-                // Lista vacía de items
-                ReposicionItems = new List<ReposicionItem>()
-            };
+            var reposicion = new Reposicion(DateTime.Now, user, metodoPago,
+                "Reposición con otro método de pago", new List<ReposicionItem>());
             // Añade un item a la reposición
-            reposicion.ReposicionItems.Add(new ReposicionItem
-            {
-                // Libro existente
-                Libro = libro,
-                // Enlaza el item con su reposición
-                Reposicion = reposicion,
-                // Se repone 1 unidad
-                CantidadReposicion = 1
-            });
+            reposicion.ReposicionItems.Add(new ReposicionItem(libro, reposicion, 1));
             // Añade la reposición al contexto
             _context.Add(reposicion);
             // Guarda en la BD
@@ -241,31 +195,10 @@ namespace AppForSEII.UT.ReposicionesController_test
             var libro = _context.Libros.First();
 
             // Crea una reposición para ese usuario
-            var reposicion = new Reposicion
-            {
-                // Fecha actual
-                FechaReposicion = DateTime.Now,
-                // Total de la reposición
-                PrecioTotal = 10.0m,
-                // Comentario de la reposición
-                Comentario = "Reposición con un solo apellido",
-                // Usuario con un solo apellido
-                Usuario = user,
-                // Método de pago PayPal
-                MetodoPago = new PayPal(),
-                // Lista vacía de items
-                ReposicionItems = new List<ReposicionItem>()
-            };
+            var reposicion = new Reposicion(DateTime.Now, user, new PayPal(),
+                "Reposición con un solo apellido", new List<ReposicionItem>());
             // Añade un item a la reposición
-            reposicion.ReposicionItems.Add(new ReposicionItem
-            {
-                // Libro existente
-                Libro = libro,
-                // Enlaza el item con su reposición
-                Reposicion = reposicion,
-                // Se repone 1 unidad
-                CantidadReposicion = 1
-            });
+            reposicion.ReposicionItems.Add(new ReposicionItem(libro, reposicion, 1));
             // Añade el usuario nuevo al contexto
             _context.ApplicationUsers.Add(user);
             // Añade la reposición al contexto

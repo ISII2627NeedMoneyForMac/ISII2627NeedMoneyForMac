@@ -31,23 +31,15 @@ namespace AppForSEII.UT.LibrosController_test
             // Lista de libros que se guardarán en la BD
             var libros = new List<Libro>(){
                 // Libro 1: stock 0, género Ciencia ficción
-                new Libro("El señor de los anillos", "Tolkien", new DateTime(2011, 10, 20), 15.0m, 10.0m, 0, "Tapa dura")
-                    // Asigna género y editorial mediante inicializador de objeto
-                    { Genero = generos[0], Editorial = editorial },
+                new Libro("El señor de los anillos", "Tolkien", new DateTime(2011, 10, 20), 15.0m, 10.0m, 0, "Tapa dura", generos[0], editorial),
                 // Libro 2: stock 0, género Ciencia ficción
-                new Libro("La naranja mecánica", "Burgess", new DateTime(1988, 02, 23), 20.0m, 15.0m, 0, "Tapa blanda")
-                    // Asigna género y editorial
-                    { Genero = generos[0], Editorial = editorial },
+                new Libro("La naranja mecánica", "Burgess", new DateTime(1988, 02, 23), 20.0m, 15.0m, 0, "Tapa blanda", generos[0], editorial),
                 // Libro 3: stock 0, género Drama
-                new Libro("El castillo volante", "Miyazaki", new DateTime(2007, 04, 04), 25.0m, 20.0m, 0, "Tapa blanda")
-                    // Asigna género y editorial
-                    { Genero = generos[1], Editorial = editorial },
+                new Libro("El castillo volante", "Miyazaki", new DateTime(2007, 04, 04), 25.0m, 20.0m, 0, "Tapa blanda", generos[1], editorial),
                 //este libro tiene stock > 0, por lo que no debe devolverse cuando
                 //se consultan los libros para reponer
                 // Libro 4: stock 5, género Comedia (no debe aparecer en los resultados)
-                new Libro("El hombre en el castillo", "Dick", new DateTime(2015, 01, 01), 15.0m, 10.0m, 5, "Tapa dura")
-                    // Asigna género y editorial
-                    { Genero = generos[2], Editorial = editorial },
+                new Libro("El hombre en el castillo", "Dick", new DateTime(2015, 01, 01), 15.0m, 10.0m, 5, "Tapa dura", generos[2], editorial),
             };
 
             // Añade todos los géneros al contexto
