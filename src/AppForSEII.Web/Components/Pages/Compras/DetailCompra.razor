@@ -1,0 +1,96 @@
+@page "/compras/detailcompra"
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@inject AppForSEIIAPIClient apiservice
+
+@attribute [Authorize]
+
+<h3>Compra</h3>
+
+@if (compra == null)
+{
+    <p>@error</p>
+}
+else
+{
+    <table class="table table-borderless table-sm">
+        <tr>
+            <th>Nombre y apellidos</th>
+            <td id="NombreApellidos">@compra.Nombre @compra.Apellidos</td>
+        </tr>
+        <tr>
+            <th>Dirección de envío</th>
+            <td id="Direccion">@compra.Direccion</td>
+        </tr>
+        <tr>
+            <th>Teléfono</th>
+            <td id="Telefono">@compra.Telefono</td>
+        </tr>
+        <tr>
+            <th>Método de pago</th>
+            <td id="MetodoPago">@compra.MetodoPago</td>
+        </tr>
+        <tr>
+            <th>Código de descuento</th>
+            <td id="CodigoDescuento">@(string.IsNullOrEmpty(compra.CodigoDescuento) ? "Sin código" : compra.CodigoDescuento)</td>
+        </tr>
+        <tr>
+            <th>Fecha de compra</th>
+            <td id="FechaCompra">@compra.FechaCompra.ToString("dd/MM/yyyy HH:mm:ss")</td>
+        </tr>
+    </table>
+
+    <h4>Libros comprados</h4>
+
+    <table class="table" id="LibrosComprados">
+        <thead>
+            <tr>
+                <th scope="col">Título</th>
+                <th scope="col">Género</th>
+                <th scope="col">Editorial</th>
+                <th scope="col">Precio</th>
+                <th scope="col">Cantidad</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (CompraItemDTO item in compra.Items)
+            {
+                <tr id="CompraItem_@item.Titulo">
+                    <td>@item.Titulo</td>
+                    <td>@item.Genero</td>
+                    <td>@item.Editorial</td>
+                    <td>@item.PrecioCompra €</td>
+                    <td>@item.Cantidad</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            @*colspan indica que TRES columnas se fusionan para el texto del total*@
+            <th scope="row" colspan="4" class="text-end">Precio total</th>
+            <td id="PrecioTotal">@compra.PrecioTotal €</td>
+        </tfoot>
+    </table>
+}
+
+@code {
+    // el id llega en la URL: /compras/detailcompra?CompraID=1
+    [Parameter]
+    [SupplyParameterFromQuery]
+    public int CompraID { get; set; }
+
+    private ComprasDetailDTO? compra;
+    private string error = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            compra = await apiservice.GetDetailsForComprasAsync(CompraID);
+        }
+        catch (ApiException)
+        {
+            compra = null;
+            error = $"Error! No existe ninguna compra con id={CompraID}";
+        }
+    }
+}
