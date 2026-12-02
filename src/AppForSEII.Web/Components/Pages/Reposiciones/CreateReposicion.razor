@@ -1,0 +1,263 @@
+@page "/reposiciones/createreposicion"
+@using AppForSEII.Web.API
+@using AppForSEII.Web.Components.Shared
+@using Microsoft.AspNetCore.Authorization
+
+@inject AppForSEIIAPIClient apiservice
+@inject ReposicionStateContainer reposicionState
+@inject NavigationManager navigation
+
+@attribute [Authorize]
+
+<h3>Reposición de libros</h3>
+<EditForm Model="reposicion" OnValidSubmit="OnValidSubmit">
+    @*comprueba los datos que escribe el usuario según las anotaciones de ReposicionForCreateDTO*@
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+    <div class="row g-2">
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="reposicion.Nombre" class="form-control" id="Nombre" />
+                <label for="Nombre">Nombre</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="reposicion.Apellido1" class="form-control" id="Apellido1" />
+                <label for="Apellido1">Primer apellido</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="reposicion.Apellido2" class="form-control" id="Apellido2" />
+                <label for="Apellido2">Segundo apellido</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="reposicion.Telefono" type="tel" class="form-control" id="Telefono" />
+                <label for="Telefono">Teléfono</label>
+            </div>
+        </div>
+    </div>
+    <div class="row g-2">
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                @*desplegable para elegir el método de pago*@
+                <InputSelect class="form-select" @bind-Value="@reposicion.MetodoPago" id="MetodoPago">
+                    <option value="@MetodoPagoTipos.Visa">Visa</option>
+                    <option value="@MetodoPagoTipos.GooglePay">GooglePay</option>
+                    <option value="@MetodoPagoTipos.PayPal">PayPal</option>
+                </InputSelect>
+                <label for="MetodoPago">Método de pago</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                @*opcional: si se escribe, debe tener entre 20 y 100 caracteres*@
+                <InputTextArea @bind-Value="reposicion.Comentario" @bind-Value:after="NormalizarComentario"
+                               class="form-control" id="Comentario" style="height: 100px" />
+                <label for="Comentario">Comentario (opcional, entre 20 y 100 caracteres)</label>
+            </div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md">
+            <button class="btn btn-primary" type="submit" id="Submit">
+                Reponer libros
+            </button>
+        </div>
+    </div>
+</EditForm>
+
+<p></p>
+<h4>Detalle de la reposición</h4>
+<p>
+    <b>Precio total:</b> <span id="totalPrice">@TotalText</span> €
+    <button class="btn btn-outline-primary" type="button" @onclick="ModifyLibros" id="ModifyLibros">
+        Modificar libros
+    </button>
+</p>
+
+@if (!reposicion.ReposicionItems.Any())
+{
+    <p><em id="noLibros">No has seleccionado ningún libro para reponer</em></p>
+}
+else
+{
+    <div class="mh-100 table-responsive">
+        <table class="table table-condensed table-hover" id="TableOfReposicionItems">
+            <thead>
+                <tr>
+                    <th>Título</th>
+                    <th>Autor</th>
+                    <th>Precio de reposición</th>
+                    <th>Cantidad</th>
+                    <th>Quitar</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in reposicion.ReposicionItems)
+                {
+                    <tr id="LibroData_@item.Titulo">
+                        <td>@item.Titulo</td>
+                        <td>@item.Autor</td>
+                        <td>@item.PrecioReposicion</td>
+                        <td>
+                            <input type="number" min="2" class="form-control" id="cantidad_@item.Titulo"
+                                   @bind="item.CantidadReposicion" />
+                        </td>
+                        <td>
+                            <button class="btn btn-outline-danger" type="button" id="removeLibro_@item.Titulo"
+                                    @onclick="@(() => RemoveItem(item))">
+                                Quitar
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@*diálogo modal para confirmar que el usuario quiere reponer los libros*@
+@if (DialogIsOpen)
+{
+    <Dialog Caption="Reposición de libros"
+            Message="¿Quieres continuar con la reposición de los libros seleccionados?"
+            OnClose="@OnDialogClose"
+            Type=Dialog.Category.SaveNot>
+    </Dialog>
+}
+@*otro diálogo modal para informar al usuario de los problemas*@
+@if (DialogOKIsOpen)
+{
+    <Dialog Caption="Error!"
+            Message="@DialogOKMessage"
+            OnClose="@OnDialogOKClose"
+            Type=Dialog.Category.Okay>
+    </Dialog>
+}
+
+@code {
+    private ReposicionForCreateDTO reposicion => reposicionState.Reposicion;
+
+    // el total se calcula aquí con los items que quedan (precio x cantidad)
+    private string TotalText => reposicion.ReposicionItems
+        .Sum(ri => ri.PrecioReposicion * ri.CantidadReposicion).ToString("N2");
+
+    private bool DialogIsOpen;
+
+    private bool DialogOKIsOpen;
+    private string DialogOKMessage = "";
+    private void OpenDialogOK(string message)
+    {
+        DialogOKIsOpen = true;
+        DialogOKMessage = message;
+    }
+    private Task OnDialogOKClose()
+    {
+        DialogOKIsOpen = false;
+        return Task.CompletedTask;
+    }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? authenticationState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // el cliente generado exige que estos textos no sean null al enviarlos
+        reposicion.UserName ??= "";
+        reposicion.Nombre ??= "";
+        reposicion.Apellido1 ??= "";
+        reposicion.Apellido2 ??= "";
+        reposicion.Telefono ??= "";
+
+        // el usuario que repone es el que está logueado
+        if (authenticationState is not null)
+        {
+            var authState = await authenticationState;
+            var user = authState?.User;
+            if (user?.Identity is not null && user.Identity.IsAuthenticated)
+            {
+                reposicion.UserName = user.Identity.Name ?? "";
+            }
+        }
+    }
+
+    // el comentario es opcional: si se deja en blanco se envía null (y no se valida su longitud)
+    private void NormalizarComentario()
+    {
+        if (string.IsNullOrWhiteSpace(reposicion.Comentario))
+            reposicion.Comentario = null;
+    }
+
+    private void RemoveItem(ReposicionItemDTO item)
+    {
+        reposicionState.RemoveReposicionItem(item);
+    }
+
+    private void ModifyLibros()
+    {
+        navigation.NavigateTo("/reposiciones/listlibrosparareponer");
+    }
+
+    // se ejecuta cuando el formulario es válido: antes de confirmar, comprobamos lo que no cubren las anotaciones
+    private void OnValidSubmit()
+    {
+        if (!reposicion.ReposicionItems.Any())
+        {
+            OpenDialogOK("Error! Debes incluir al menos un libro para reponer");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(reposicion.Nombre) ||
+            string.IsNullOrWhiteSpace(reposicion.Apellido1) ||
+            string.IsNullOrWhiteSpace(reposicion.Telefono))
+        {
+            OpenDialogOK("Error! Faltan datos obligatorios por rellenar");
+            return;
+        }
+
+        if (reposicion.ReposicionItems.Any(i => i.CantidadReposicion < 2))
+        {
+            OpenDialogOK("La cantidad de reposición debe ser mayor que 1");
+            return;
+        }
+
+        DialogIsOpen = true;
+    }
+
+    private async Task OnDialogClose(bool isOk)
+    {
+        DialogIsOpen = false;
+        if (!isOk) return;
+
+        try
+        {
+            // el servidor calcula el total real, pero lo enviamos igualmente
+            reposicion.TotalPrice = reposicion.ReposicionItems
+                .Sum(ri => ri.PrecioReposicion * ri.CantidadReposicion);
+
+            var creada = await apiservice.CreateReposicionAsync(reposicion);
+            reposicionState.ReposicionProcessed();
+            navigation.NavigateTo($"/reposiciones/detailreposicion?ReposicionID={creada.Id}");
+        }
+        catch (ApiException<ValidationProblemDetails> apiexceptionvalidation)
+        {
+            // error 400: mostramos todos los mensajes de error que devuelve la API
+            string message = "Error while processing your request, please try again later!";
+            if (apiexceptionvalidation.Result?.Errors != null)
+            {
+                message = string.Join(" (*) ",
+                    apiexceptionvalidation.Result.Errors.Values.SelectMany(errors => errors));
+            }
+            OpenDialogOK(message);
+        }
+        catch (ApiException)
+        {
+            // cualquier otro error (409, 500...)
+            OpenDialogOK("Error while processing your request, please try again later!");
+        }
+    }
+}
