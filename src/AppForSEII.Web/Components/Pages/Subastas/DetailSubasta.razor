@@ -1,0 +1,97 @@
+@page "/subastas/detailsubasta"
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+
+@inject AppForSEIIAPIClient apiservice
+
+@attribute [Authorize]
+
+<h3>Resumen de la subasta</h3>
+
+@if (subasta == null)
+{
+    <p id="Error">@error</p>
+}
+else
+{
+    <table class="table table-borderless table-sm">
+        <tr>
+            <th>Nombre</th>
+            <td id="Nombre">@subasta.Nombre</td>
+        </tr>
+        <tr>
+            <th>Apellidos</th>
+            <td id="Apellidos">@subasta.Apellidos</td>
+        </tr>
+        <tr>
+            <th>Teléfono</th>
+            <td id="Telefono">@subasta.Telefono</td>
+        </tr>
+        <tr>
+            <th>Método de pago</th>
+            <td id="MetodoPago">@subasta.MetodoPago</td>
+        </tr>
+        <tr>
+            <th>Fecha de la subasta</th>
+            <td id="FechaSubasta">@subasta.FechaSubasta.DateTime.ToString("dd/MM/yyyy HH:mm:ss")</td>
+        </tr>
+    </table>
+
+    <h4>Libros subastados</h4>
+
+    <div class="mh-100 table-responsive">
+        <table class="table table-condensed table-hover" id="LibrosSubastados">
+            <thead>
+                <tr>
+                    <th scope="col">Título</th>
+                    <th scope="col">Autor</th>
+                    <th scope="col">Precio de puja</th>
+                    <th scope="col">Descripción</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (SubastaItemDTO item in subasta.SubastaItems)
+                {
+                    <tr id="SubastaItem_@item.Titulo">
+                        <td>@item.Titulo</td>
+                        <td>@item.Autor</td>
+                        <td>@item.PrecioPuja.ToString("N2") €</td>
+                        <td>@subasta.Descripcion</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th scope="row" colspan="2" class="text-end">Precio de la subasta</th>
+                    <td id="TotalPrice">@subasta.TotalPrice.ToString("N2") €</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+}
+
+@code {
+    [Parameter]
+    [SupplyParameterFromQuery]
+    public int SubastaID { get; set; }
+
+    private SubastaDetailDTO? subasta;
+    private string error = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            subasta = await apiservice.GetDetailsForSubastasAsync(SubastaID);
+        }
+        catch (ApiException)
+        {
+            subasta = null;
+        }
+
+        if (subasta == null)
+        {
+            error = $"¡Error! No existe ninguna subasta con id={SubastaID}";
+        }
+    }
+}
