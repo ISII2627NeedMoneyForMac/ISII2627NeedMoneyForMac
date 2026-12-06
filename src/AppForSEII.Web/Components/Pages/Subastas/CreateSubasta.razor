@@ -1,0 +1,257 @@
+@page "/subastas/createsubasta"
+@using AppForSEII.Web.API
+@using AppForSEII.Web.Components.Shared
+@using Microsoft.AspNetCore.Authorization
+
+@inject AppForSEIIAPIClient apiservice
+@inject SubastaStateContainer subastaState
+@inject NavigationManager navigation
+
+@attribute [Authorize]
+
+<h3>Subasta de libros</h3>
+<EditForm Model="subasta" OnValidSubmit="OnValidSubmit">
+    @*comprueba los datos que escribe el usuario según las anotaciones de SubastaForCreateDTO*@
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+    <div class="row g-2">
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="subasta.Nombre" class="form-control" id="Nombre" />
+                <label for="Nombre">Nombre</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="subasta.Apellidos" class="form-control" id="Apellidos" />
+                <label for="Apellidos">Apellidos</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="subasta.Telefono" type="tel" class="form-control" id="Telefono" />
+                <label for="Telefono">Teléfono</label>
+            </div>
+        </div>
+    </div>
+    <div class="row g-2">
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                @*desplegable para elegir el método de pago*@
+                <InputSelect class="form-select" @bind-Value="@subasta.MetodoPago" id="MetodoPago">
+                    <option value="@MetodoPagoSubastaTipos.Visa">Visa</option>
+                    <option value="@MetodoPagoSubastaTipos.GooglePay">GooglePay</option>
+                    <option value="@MetodoPagoSubastaTipos.PayPal">PayPal</option>
+                </InputSelect>
+                <label for="MetodoPago">Método de pago</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                @*opcional: si se escribe, debe tener entre 20 y 100 caracteres*@
+                <InputTextArea @bind-Value="subasta.Descripcion" @bind-Value:after="NormalizarDescripcion"
+                               class="form-control" id="Descripcion" style="height: 100px" />
+                <label for="Descripcion">Descripción (opcional, entre 20 y 100 caracteres)</label>
+            </div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md">
+            <button class="btn btn-primary" type="submit" id="Submit">
+                Subastar libros
+            </button>
+        </div>
+    </div>
+</EditForm>
+
+<p></p>
+<h4>Detalle de la subasta</h4>
+<p>
+    <b>Precio de la subasta:</b> <span id="totalPrice">@TotalText</span> €
+    <button class="btn btn-outline-primary" type="button" @onclick="ModifyLibros" id="ModifyLibros">
+        Modificar libros
+    </button>
+</p>
+
+@*flujo alternativo 4: la lista de pujas está vacía*@
+@if (!subasta.SubastaItems.Any())
+{
+    <p><em id="noLibros">No has seleccionado ningún libro para subastar</em></p>
+}
+else
+{
+    <div class="mh-100 table-responsive">
+        <table class="table table-condensed table-hover" id="TableOfSubastaItems">
+            <thead>
+                <tr>
+                    <th>Título</th>
+                    <th>Autor</th>
+                    <th>Editorial</th>
+                    <th>Precio de puja (€)</th>
+                    <th>Quitar</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in subasta.SubastaItems)
+                {
+                    <tr id="LibroData_@item.Titulo">
+                        <td>@item.Titulo</td>
+                        <td>@item.Autor</td>
+                        <td>@item.Editorial</td>
+                        <td>
+                            @*la puja debe ser un número entero mayor que 0*@
+                            <input type="number" min="1" step="1" class="form-control" id="precioPuja_@item.Titulo"
+                                   @bind="item.PrecioPuja" />
+                        </td>
+                        <td>
+                            <button class="btn btn-outline-danger" type="button" id="removeLibro_@item.Titulo"
+                                    @onclick="@(() => RemoveItem(item))">
+                                Quitar
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@*diálogo modal para confirmar que el usuario quiere crear la subasta*@
+@if (DialogIsOpen)
+{
+    <Dialog Caption="Subasta de libros"
+            Message="¿Quieres continuar con la subasta de los libros seleccionados?"
+            OnClose="@OnDialogClose"
+            Type=Dialog.Category.SaveNot>
+    </Dialog>
+}
+@*otro diálogo modal para informar al usuario de los problemas*@
+@if (DialogOKIsOpen)
+{
+    <Dialog Caption="Error!"
+            Message="@DialogOKMessage"
+            OnClose="@OnDialogOKClose"
+            Type=Dialog.Category.Okay>
+    </Dialog>
+}
+
+@code {
+    private SubastaForCreateDTO subasta => subastaState.Subasta;
+
+    // el total lo calcula el StateContainer (suma de las pujas de los libros que quedan)
+    private string TotalText => subastaState.PrecioTotal.ToString("N2");
+
+    private bool DialogIsOpen;
+
+    private bool DialogOKIsOpen;
+    private string DialogOKMessage = "";
+    private void OpenDialogOK(string message)
+    {
+        DialogOKIsOpen = true;
+        DialogOKMessage = message;
+    }
+    private Task OnDialogOKClose()
+    {
+        DialogOKIsOpen = false;
+        return Task.CompletedTask;
+    }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? authenticationState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // el cliente generado exige que estos textos no sean null al enviarlos
+        subasta.UsuarioUserName ??= "";
+        subasta.Nombre ??= "";
+        subasta.Apellidos ??= "";
+        subasta.Telefono ??= "";
+
+        // precondición: el cliente que subasta es el que está conectado
+        if (authenticationState is not null)
+        {
+            var authState = await authenticationState;
+            var user = authState?.User;
+            if (user?.Identity is not null && user.Identity.IsAuthenticated)
+            {
+                subasta.UsuarioUserName = user.Identity.Name ?? "";
+            }
+        }
+    }
+
+    // la descripción es opcional: si se deja en blanco se envía null (y no se valida su longitud)
+    private void NormalizarDescripcion()
+    {
+        if (string.IsNullOrWhiteSpace(subasta.Descripcion))
+            subasta.Descripcion = null;
+    }
+
+    private void RemoveItem(SubastaItemDTO item)
+    {
+        subastaState.RemoveSubastaItem(item);
+    }
+
+    private void ModifyLibros()
+    {
+        navigation.NavigateTo("/subastas/listlibrosparasubastar");
+    }
+
+    // se ejecuta cuando el formulario es válido: antes de confirmar, comprobamos lo que no cubren las anotaciones
+    private void OnValidSubmit()
+    {
+        // flujo alternativo 4: al menos un libro en la lista de pujas
+        if (!subasta.SubastaItems.Any())
+        {
+            OpenDialogOK("Error! Debes incluir al menos un libro en la subasta");
+            return;
+        }
+
+        // flujo alternativo 5: campos obligatorios (el cliente generado permite cadenas vacías)
+        if (string.IsNullOrWhiteSpace(subasta.Nombre) ||
+            string.IsNullOrWhiteSpace(subasta.Apellidos) ||
+            string.IsNullOrWhiteSpace(subasta.Telefono))
+        {
+            OpenDialogOK("Error! Faltan datos obligatorios por rellenar");
+            return;
+        }
+
+        // flujo alternativo 2: precio de puja incorrecto (menor que 1 o con decimales)
+        if (subasta.SubastaItems.Any(i => i.PrecioPuja < 1 || i.PrecioPuja != Math.Floor(i.PrecioPuja)))
+        {
+            OpenDialogOK("El precio de la puja debe ser un número entero mayor que 0");
+            return;
+        }
+
+        DialogIsOpen = true;
+    }
+
+    private async Task OnDialogClose(bool isOk)
+    {
+        DialogIsOpen = false;
+        if (!isOk) return;
+
+        try
+        {
+            // el servidor calcula el PrecioSubasta y pone la FechaSubasta
+            var creada = await apiservice.CreateSubastaAsync(subasta);
+            subastaState.SubastaProcessed();
+            navigation.NavigateTo($"/subastas/detailsubasta?SubastaID={creada.Id}");
+        }
+        catch (ApiException<ValidationProblemDetails> apiexceptionvalidation)
+        {
+            // error 400: mostramos todos los mensajes de error que devuelve la API
+            string message = "Error while processing your request, please try again later!";
+            if (apiexceptionvalidation.Result?.Errors != null)
+            {
+                message = string.Join(" (*) ",
+                    apiexceptionvalidation.Result.Errors.Values.SelectMany(errors => errors));
+            }
+            OpenDialogOK(message);
+        }
+        catch (ApiException)
+        {
+            // cualquier otro error (409, 500...)
+            OpenDialogOK("Error while processing your request, please try again later!");
+        }
+    }
+}
