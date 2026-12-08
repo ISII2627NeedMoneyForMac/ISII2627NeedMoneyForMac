@@ -79,7 +79,7 @@
 </EditForm>
 <p></p>
 <h4>Detalle de la compra</h4>
-<p>
+<p id="PrecioTotalCompra">
     <b>Precio total:</b> @compraState.PrecioTotal.ToString("N2") €
     <button class="btn btn-outline-primary" type="button" @onclick="ModifyCompraItems" id="ModifyLibros">
         Modificar libros
@@ -130,9 +130,8 @@
     private record MetodoPagoOpcion(int Id, string Nombre);
     private readonly List<MetodoPagoOpcion> metodosPago = new()
     {
-        new(1, "GooglePay"), new(2, "Visa"), new(3, "PayPal")
+        new(1, "GooglePay"), new(11, "PayPal"), new(21, "Visa")
     };
-
     private bool DialogIsOpen;
     private string message = "";
 
