@@ -14,7 +14,7 @@
 <div class="container-fluid">
     <div class="row">
         <div class="d-flex justify-content-between">
-            <div><b>Libros seleccionados:</b> @compra.Items.Count</div>
+            <div id="LibrosSeleccionados"><b>Libros seleccionados:</b> @compra.Items.Count</div>
             <button class="btn btn-primary" id="Comprar" @onclick="@ComprarLibros" disabled="@ComprarButtonDisabled">Comprar libros</button>
         </div>
     </div>
@@ -39,7 +39,7 @@
             <div class="input-group-prepend">
                 <span class="input-group-text">Género</span>
             </div>
-            <select class="form-select" aria-label="Género" @bind="generoSeleccionado" id="selectGenero">
+            <select class="form-select" aria-label="Género" @bind="generoSeleccionado" id="Genero">
                 <option value="Todos" selected>Todos</option>
                 @foreach (string g in generos)
                 {
@@ -49,13 +49,13 @@
             <div class="input-group-prepend">
                 <span class="input-group-text">Precio mínimo</span>
             </div>
-            <input type="number" step="0.01" class="form-control" id="precioMin" @bind="precioMin" />
+            <input type="number" step="0.01" class="form-control" id="PrecioMin" @bind="precioMin" />
             <div class="input-group-prepend">
                 <span class="input-group-text">Precio máximo</span>
             </div>
-            <input type="number" step="0.01" class="form-control" id="precioMax" @bind="precioMax" />
+            <input type="number" step="0.01" class="form-control" id="PrecioMax" @bind="precioMax" />
             <div class="input-group-append">
-                <button class="btn btn-outline-primary" id="searchLibros" @onclick="@SearchLibros">Buscar libros para comprar</button>
+                <button class="btn btn-outline-primary" id="BuscarLibros" @onclick="@SearchLibros">Buscar libros para comprar</button>
             </div>
         </div>
     </div>
