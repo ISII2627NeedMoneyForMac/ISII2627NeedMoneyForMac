@@ -1,0 +1,1 @@
+UPDATE [dbo].[Libros] SET [Stock]=10 WHERE [Titulo] NOT IN (N'Dune', N'El hobbit', N'Frankenstein', N'Clean Code', N'Matilda')
