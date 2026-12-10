@@ -31,6 +31,7 @@ namespace AppForSEII.UIT.ReposicionLibros
 
         public UCReponerLibros_UIT(ITestOutputHelper output) : base(output)
         {
+            ReposicionDbReset.Reset();
             Initial_step_opening_the_web_page();
             listLibros = new ListLibrosParaReponer_PO(_driver, _output);
             createReposicion = new CreateReposicion_PO(_driver, _output);
