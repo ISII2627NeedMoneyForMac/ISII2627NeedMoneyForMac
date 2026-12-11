@@ -24,6 +24,7 @@ namespace AppForSEII.UIT.ComprarLibros {
         private By _telefonoBy = By.Id("Telefono");
         private By _metodoPagoBy = By.Id("MetodoPago");
         private By _codigoDescuentoBy = By.Id("CodigoDescuento");
+        private By _fechaCompraBy = By.Id("FechaCompra");
         private By _precioTotalBy = By.Id("PrecioTotal");
         // tabla de libros comprados: columnas = título, género, editorial, precio, cantidad
         // cuando la compra no existe la página solo pinta un <p> con el mensaje de error
@@ -71,6 +72,10 @@ namespace AppForSEII.UIT.ComprarLibros {
         // Datos de la compra
         public string GetCodigoDescuento() => ReadText(_codigoDescuentoBy);   // "Sin código" si no hay
         public string GetPrecioTotal()     => ReadText(_precioTotalBy);
+
+        // Fecha de la compra tal y como la pinta DetailCompra.razor: dd/MM/yyyy HH:mm:ss
+        public DateTime GetFechaCompra() =>
+            DateTime.ParseExact(ReadText(_fechaCompraBy).Trim(), "dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
 
         // Cantidad (columna 5) del primer libro de la compra
         public string GetCantidadFirstRow() =>
