@@ -1,5 +1,40 @@
+using System.Globalization;
+
 namespace AppForSEII.UIT.SubastarLibros
 {
+    // Una fila de la tabla "Libros subastados" del resumen: título, autor, precio de la puja
+    // (como lo muestra la página, p. ej. "25,00 €") y descripción ("" si no hay).
+    // Es un record: dos filas con los mismos valores son iguales para Assert.Equal.
+    public record LibroSubastado(string Titulo, string Autor, string PrecioPuja, string Descripcion);
+
+    // Objeto completo que representa la pantalla de resumen de la subasta (paso 7 del CU):
+    // datos del cliente, método de pago, fecha, precio total y libros subastados.
+    // Los tests comparan el objeto entero con Assert.Equal (igual que ReposicionRecibo y DatosCompra).
+    public record ResumenSubasta(string Nombre, string Apellidos, string Telefono, string MetodoPago,
+        DateOnly Fecha, string PrecioSubasta, IReadOnlyList<LibroSubastado> Libros)
+    {
+        // Un record no compara el contenido de las listas por defecto: lo hacemos aquí
+        // (todos los campos iguales y la lista de libros igual elemento a elemento).
+        public virtual bool Equals(ResumenSubasta? other)
+            => other is not null
+            && Nombre == other.Nombre
+            && Apellidos == other.Apellidos
+            && Telefono == other.Telefono
+            && MetodoPago == other.MetodoPago
+            && Fecha == other.Fecha
+            && PrecioSubasta == other.PrecioSubasta
+            && Libros.SequenceEqual(other.Libros);
+
+        // Debe ser coherente con Equals: objetos iguales tienen el mismo hash
+        public override int GetHashCode()
+            => HashCode.Combine(Nombre, Apellidos, Telefono, MetodoPago, Fecha, PrecioSubasta, Libros.Count);
+
+        // Texto que muestra xUnit cuando el Assert.Equal falla (esperado vs. obtenido)
+        public override string ToString()
+            => $"Resumen {{ {Nombre} | {Apellidos} | {Telefono} | {MetodoPago} | {Fecha} | {PrecioSubasta} | " +
+               $"Libros: [{string.Join(", ", Libros)}] }}";
+    }
+
     // Página /subastas/detailsubasta (paso 7 del CU: resumen de la subasta)
     public class DetailSubasta_PO : SubastaPO_Base
     {
@@ -9,41 +44,34 @@ namespace AppForSEII.UIT.SubastarLibros
         public DetailSubasta_PO(IWebDriver driver, ITestOutputHelper output)
             : base(driver, output) { }
 
-        // datos del cliente y método de pago (el resumen se carga de forma asíncrona)
-        public bool CheckSubastaInfo(string nombre, string apellidos, string telefono, string metodoPago)
-            => FieldEquals(By.Id("Nombre"), nombre)
-            && FieldEquals(By.Id("Apellidos"), apellidos)
-            && FieldEquals(By.Id("Telefono"), telefono)
-            && FieldEquals(By.Id("MetodoPago"), metodoPago);
-
-        // precio total de la subasta (suma de las pujas), p. ej. "55,00 €"
-        public bool CheckPrecioSubasta(string expectedPrecio) => FieldEquals(_totalPriceBy, expectedPrecio);
-
-        // la fecha la pone la API al crear la subasta: debe ser la de ahora (margen de 1 minuto)
-        public bool CheckFechaSubasta(DateTime expectedFecha)
+        // Lee el resumen que muestra la web y lo devuelve como un objeto.
+        // El resumen se carga de forma asíncrona: se espera a que aparezca el precio total.
+        // Los libros se ordenan por título porque la API no garantiza el orden
+        // (en el objeto esperado también hay que ponerlos ordenados por título).
+        public ResumenSubasta GetResumen()
         {
-            var actualFecha = DateTime.Parse(TextWhenReady(By.Id("FechaSubasta")));
-            return (actualFecha - expectedFecha).Duration() < TimeSpan.FromMinutes(1);
-        }
-
-        // cada fila esperada: título, autor, precio de la puja y descripción (si la hay).
-        // El orden en que la API devuelve los libros no está garantizado, así que cada fila
-        // esperada debe coincidir con alguna fila de la tabla (y el número de filas debe ser el mismo)
-        public bool CheckLibrosSubastados(List<string[]> expectedLibros)
-        {
-            var expectedRows = expectedLibros.Select(e => string.Join(" ", e)).ToList();
-            List<string> actualRows = new List<string>();
-
-            bool result = WaitUntilTrue(() =>
+            WaitForBeingVisible(_totalPriceBy);
+            return Retry(() =>
             {
-                actualRows = _driver.FindElements(_filasLibrosBy).Select(f => f.Text).ToList();
-                return actualRows.Count == expectedRows.Count
-                    && expectedRows.All(e => actualRows.Any(a => a.StartsWith(e)));
-            });
+                var libros = _driver.FindElements(_filasLibrosBy)
+                    .Select(fila => fila.FindElements(By.TagName("td")).Select(td => td.Text.Trim()).ToList())
+                    .Select(c => new LibroSubastado(c[0], c[1], c[2], c[3]))
+                    .OrderBy(l => l.Titulo)
+                    .ToList();
 
-            if (!result)
-                _output.WriteLine($"Error: \n expected rows: {string.Join(" / ", expectedRows)} \n actual rows: {string.Join(" / ", actualRows)}");
-            return result;
+                // la página pinta la fecha con ToString("dd/MM/yyyy HH:mm:ss")
+                var fecha = DateTime.ParseExact(_driver.FindElement(By.Id("FechaSubasta")).Text.Trim(),
+                    "dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
+
+                return new ResumenSubasta(
+                    _driver.FindElement(By.Id("Nombre")).Text.Trim(),
+                    _driver.FindElement(By.Id("Apellidos")).Text.Trim(),
+                    _driver.FindElement(By.Id("Telefono")).Text.Trim(),
+                    _driver.FindElement(By.Id("MetodoPago")).Text.Trim(),
+                    DateOnly.FromDateTime(fecha),
+                    _driver.FindElement(_totalPriceBy).Text.Trim(),
+                    libros);
+            });
         }
     }
 }

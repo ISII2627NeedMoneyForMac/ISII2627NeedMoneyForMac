@@ -45,8 +45,8 @@ namespace AppForSEII.UIT.SubastarLibros
         public bool CheckListOfSubastaItems(List<string[]> expectedItems)
             => CheckTable(expectedItems, _tableOfSubastaItemsBy);
 
-        // el precio total se muestra sin el símbolo €
-        public bool CheckPrecioTotal(string expectedPrecio) => FieldEquals(_totalPriceBy, expectedPrecio);
+        // precio total de la subasta tal y como lo muestra la página (sin el símbolo €), p. ej. "2,00"
+        public string GetPrecioTotal() => TextWhenReady(_totalPriceBy);
 
         public bool NoLibrosMessageShown() => WaitUntilTrue(() => ExistsNow(_noLibrosBy));
 
