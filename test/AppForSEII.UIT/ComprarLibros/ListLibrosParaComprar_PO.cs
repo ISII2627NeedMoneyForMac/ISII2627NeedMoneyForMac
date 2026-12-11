@@ -81,13 +81,6 @@ namespace AppForSEII.UIT.ComprarLibros {
 
         // ---------- Datos de la tabla ----------
 
-        // Títulos de las columnas de la tabla
-        public List<string> GetCabeceras() {
-            WaitForBeingVisible(By.CssSelector("#TableOfLibros thead th"));
-            return _driver.FindElements(By.CssSelector("#TableOfLibros thead th"))
-                          .Select(th => th.Text.Trim()).ToList();
-        }
-
         // Título del libro de la fila n (1 = primera fila)
         public string GetTituloLibroByPosition(int n) =>
             _driver.FindElement(By.CssSelector($"#TableOfLibros tbody tr:nth-child({n}) td:nth-child(1)")).Text;
@@ -95,11 +88,6 @@ namespace AppForSEII.UIT.ComprarLibros {
         // Precio (columna 5) del libro de la fila n, como texto
         public string GetPrecioLibroByPosition(int n) =>
             _driver.FindElement(By.CssSelector($"#TableOfLibros tbody tr:nth-child({n}) td:nth-child(5)")).Text;
-
-        // Precios (como texto) de todas las filas que se ven ahora mismo
-        public List<string> GetPreciosDeLaTabla() =>
-            _driver.FindElements(By.CssSelector("#TableOfLibros tbody tr td:nth-child(5)"))
-                   .Select(td => td.Text).ToList();
 
         // Datos de la fila n: { título, género, editorial, precio }
         public string[] GetLibroByPosition(int n) {

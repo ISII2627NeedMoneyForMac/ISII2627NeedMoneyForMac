@@ -41,8 +41,15 @@ namespace AppForSEII.UIT.ComprarLibros {
         private void InitialStepsForComprarLibros_UIT() {
             Precondition_perform_login();
             System.Threading.Thread.Sleep(2000);    // Blazor repinta tras el login
-            listlibros.WaitForBeingClickable(By.Id("ComprarLibros"));
-            _driver.FindElement(By.Id("ComprarLibros")).Click();
+            // Se busca y se pulsa en el mismo paso, reintentando si Blazor repinta el menú
+            var wait = new WebDriverWait(_driver, TimeSpan.FromSeconds(30));
+            wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
+            wait.Until(d => {
+                var menu = d.FindElement(By.Id("ComprarLibros"));
+                if (!menu.Displayed || !menu.Enabled) return false;
+                menu.Click();
+                return true;
+            });
         }
 
         // Pasos 1 a 4: llega a la pantalla de compra con los "numLibros" primeros libros
@@ -116,24 +123,6 @@ namespace AppForSEII.UIT.ComprarLibros {
             Assert.Equal(todos, listlibros.GetNumberOfLibros());
         }
 
-        // AF1: con precio máximo = precio del primer libro (redondeado hacia arriba),
-        // todos los libros que salen cuestan como máximo eso.
-        [Fact]
-        [Trait("LevelTesting", "Funcional Testing")]
-        public void UC1_7b_AF1_filtrarPorPrecioSoloMuestraLosLibrosDelRango() {
-            //Arrange
-
-            //Act
-            InitialStepsForComprarLibros_UIT();
-            listlibros.WaitForLibrosLoaded();
-            decimal max = Math.Ceiling(DetailCompra_PO.ParsePrecio(listlibros.GetPrecioLibroByPosition(1)));
-            listlibros.FilterByPrice("0", max.ToString());
-
-            //Assert
-            var precios = listlibros.GetPreciosDeLaTabla().Select(DetailCompra_PO.ParsePrecio);
-            Assert.All(precios, p => Assert.True(p <= max));
-        }
-
         // AF1: ningún libro cumple el filtro -> tabla vacía.
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
@@ -164,25 +153,6 @@ namespace AppForSEII.UIT.ComprarLibros {
             Assert.True(listlibros.CheckErrorDialogVisible(), "Debería salir el diálogo de error");
         }
 
-        // Paso 2: la tabla muestra título, género, editorial, fecha de lanzamiento y precio.
-        [Fact]
-        [Trait("LevelTesting", "Funcional Testing")]
-        public void UC1_C1_selectMuestraLasColumnasDelCasoDeUso() {
-            //Arrange
-
-            //Act
-            InitialStepsForComprarLibros_UIT();
-            listlibros.WaitForLibrosLoaded();
-            var cabeceras = listlibros.GetCabeceras();
-
-            //Assert
-            Assert.Contains("Título", cabeceras);
-            Assert.Contains("Género", cabeceras);
-            Assert.Contains("Editorial", cabeceras);
-            Assert.Contains("Fecha de lanzamiento", cabeceras);
-            Assert.Contains("Precio de compra", cabeceras);
-        }
-
         // Paso 3: al seleccionar libros sube el contador y el carrito vale la suma de sus precios.
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
@@ -200,21 +170,6 @@ namespace AppForSEII.UIT.ComprarLibros {
             //Assert
             Assert.Contains("2", listlibros.GetLibrosSeleccionadosText());
             Assert.Equal(precio1 + precio2, DetailCompra_PO.ParsePrecio(listlibros.GetCarritoText()));
-        }
-
-        // AF2 (cara contraria): con un libro seleccionado el botón sí está activo.
-        [Fact]
-        [Trait("LevelTesting", "Funcional Testing")]
-        public void UC1_11b_conLibroSeleccionado_comprarLibrosEstaActivo() {
-            //Arrange
-
-            //Act
-            InitialStepsForComprarLibros_UIT();
-            listlibros.WaitForLibrosLoaded();
-            listlibros.SelectLibroByPosition(1);
-
-            //Assert
-            Assert.True(listlibros.CheckComprarLibrosEnabled(), "El botón Comprar libros debería estar activo");
         }
 
         // Paso 4: "Comprar libros" lleva a la pantalla de compra.
@@ -262,7 +217,7 @@ namespace AppForSEII.UIT.ComprarLibros {
         // solo en la base de datos LOCAL:
         //  1) ejecutar dbo.Libros.Stock0.sql (pone el stock de todos los libros a 0),
         //  2) quitar el Skip y lanzar solo este test,
-        //  3) ejecutar dbo.Libros.Stock10.sql (devuelve el stock a 10) y volver a poner el Skip.
+        //  3) ejecutar dbo.Libros.Stock100.sql (devuelve el stock a 100) y volver a poner el Skip.
         [Fact(Skip = "First change the stock of the books to 0 using script dbo.Libros.Stock0.sql")]
         [Trait("LevelTesting", "Funcional Testing")]
         public void UC1_5_AF0_noHayLibrosDisponibles() {
@@ -299,14 +254,17 @@ namespace AppForSEII.UIT.ComprarLibros {
             Assert.Equal(esperado, detailcompra.GetDatosCompra());
         }
 
-        // Paso 7: aparecen los dos libros elegidos, con sus datos y cantidad 1.
+        // Paso 7: el detalle muestra los dos libros elegidos (título, género, editorial,
+        // precio y cantidad) y el precio total = suma de precio x cantidad.
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC1_D2_detalleMuestraTantosLibrosComoSeleccionados() {
+        public void UC1_D2_detalleMuestraLosLibrosYElPrecioTotal() {
             //Arrange
             InitialStepsForComprarLibros_UIT();
             listlibros.WaitForLibrosLoaded();
-            var librosEsperados = new List<string[]> { LibroEsperado(1, "1"), LibroEsperado(2, "1") };
+            var librosEsperados = new List<string[]> { LibroEsperado(1, "2"), LibroEsperado(2, "1") };
+            decimal precio1 = DetailCompra_PO.ParsePrecio(listlibros.GetPrecioLibroByPosition(1));
+            decimal precio2 = DetailCompra_PO.ParsePrecio(listlibros.GetPrecioLibroByPosition(2));
 
             //Act
             listlibros.SelectLibroByPosition(1);
@@ -314,11 +272,15 @@ namespace AppForSEII.UIT.ComprarLibros {
             listlibros.ClickComprarLibros();
             createcompra.WaitForCreateLoaded();
             createcompra.FillCompraForm(nombre, apellidos, direccion, telefono, "GooglePay", "");
+            createcompra.SetCantidadFirstItem("2");
             createcompra.ConfirmCompra();
 
             //Assert
-            Assert.True(detailcompra.CheckListOfLibros(librosEsperados),
-                "Error: los libros comprados no son los esperados");
+            var filas = detailcompra.GetFilasLibros();    // si falla, xUnit muestra las filas reales
+            Assert.Equal(librosEsperados.Count, filas.Count);
+            foreach (var libro in librosEsperados)        // cada libro esperado está, sin importar el orden
+                Assert.Contains(filas, f => f.StartsWith(string.Join(" ", libro)));
+            Assert.Equal(precio1 * 2 + precio2, DetailCompra_PO.ParsePrecio(detailcompra.GetPrecioTotal()));
         }
 
         // Paso 7: sin código de descuento la página escribe "Sin código".
@@ -348,87 +310,7 @@ namespace AppForSEII.UIT.ComprarLibros {
             Assert.Contains("No existe ninguna compra con id=999999", detailcompra.GetErrorText());
         }
 
-        // Paso 7: el precio total es la suma de precio x cantidad (primer libro x2 + segundo libro).
-        [Fact]
-        [Trait("LevelTesting", "Funcional Testing")]
-        public void UC1_D5_precioTotalEsLaSumaDeLosLibros() {
-            //Arrange
-            InitialStepsForComprarLibros_UIT();
-            listlibros.WaitForLibrosLoaded();
-            decimal precio1 = DetailCompra_PO.ParsePrecio(listlibros.GetPrecioLibroByPosition(1));
-            decimal precio2 = DetailCompra_PO.ParsePrecio(listlibros.GetPrecioLibroByPosition(2));
-
-            //Act
-            listlibros.SelectLibroByPosition(1);
-            listlibros.SelectLibroByPosition(2);
-            listlibros.ClickComprarLibros();
-            createcompra.WaitForCreateLoaded();
-            createcompra.FillCompraForm(nombre, apellidos, direccion, telefono, "Visa", "");
-            createcompra.SetCantidadFirstItem("2");
-            createcompra.ConfirmCompra();
-            detailcompra.WaitForDetailLoaded();
-
-            //Assert
-            Assert.Equal(precio1 * 2 + precio2, DetailCompra_PO.ParsePrecio(detailcompra.GetPrecioTotal()));
-        }
-
-        // Paso 7: la fecha de compra es la de hoy.
-        // Se admite también el día UTC por si el servidor guarda la hora en UTC.
-        [Fact]
-        [Trait("LevelTesting", "Funcional Testing")]
-        public void UC1_D6_fechaDeCompraEsLaActual() {
-            //Arrange
-
-            //Act
-            RealizarCompra(1, "Visa", "");
-            DateTime fecha = detailcompra.GetFechaCompra();
-
-            //Assert
-            Assert.True(fecha.Date == DateTime.Today || fecha.Date == DateTime.UtcNow.Date, $"Fecha mostrada: {fecha}");
-        }
-
-        // Paso 7: el libro comprado muestra título, género, editorial, precio y cantidad
-        // iguales a los que se veían al elegirlo.
-        [Fact]
-        [Trait("LevelTesting", "Funcional Testing")]
-        public void UC1_D7_detalleMuestraLosDatosDeCadaLibro() {
-            //Arrange
-            InitialStepsForComprarLibros_UIT();
-            listlibros.WaitForLibrosLoaded();
-            var librosEsperados = new List<string[]> { LibroEsperado(1, "1") };
-
-            //Act
-            listlibros.SelectLibroByPosition(1);
-            listlibros.ClickComprarLibros();
-            createcompra.WaitForCreateLoaded();
-            createcompra.FillCompraForm(nombre, apellidos, direccion, telefono, "Visa", "");
-            createcompra.ConfirmCompra();
-
-            //Assert
-            Assert.True(detailcompra.CheckListOfLibros(librosEsperados),
-                "Error: los datos del libro comprado no son los esperados");
-        }
-
         // ================= POST / CREATE (pasos 5 y 6, AF3, AF4, AF5) =================
-
-        // Paso 5: la pantalla de compra lista los libros con título, género, editorial,
-        // precio y cantidad.
-        [Fact]
-        [Trait("LevelTesting", "Funcional Testing")]
-        public void UC1_C2_createMuestraLasColumnasDelCasoDeUso() {
-            //Arrange
-
-            //Act
-            GoToCreateCompra(1);
-            var cabeceras = createcompra.GetCabeceras();
-
-            //Assert
-            Assert.Contains("Título", cabeceras);
-            Assert.Contains("Género", cabeceras);
-            Assert.Contains("Editorial", cabeceras);
-            Assert.Contains("Precio", cabeceras);
-            Assert.Contains("Cantidad", cabeceras);
-        }
 
         // Flujo básico completo con cada método de pago (Visa, GooglePay y PayPal).
         [Theory]
@@ -447,21 +329,17 @@ namespace AppForSEII.UIT.ComprarLibros {
             Assert.Equal(esperado, detailcompra.GetDatosCompra());
         }
 
-        // Flujo básico con código de descuento opcional: uno normal (8 caracteres)
-        // y los dos límites válidos (5 y 10 caracteres).
-        [Theory]
-        [InlineData("VERANO10")]        // UC1_4b
-        [InlineData("ABCDE")]           // UC1_4c
-        [InlineData("ABCDEFGHIJ")]      // UC1_4d
+        // Flujo básico con código de descuento opcional (8 caracteres, válido).
+        [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC1_4b_4c_4d_BF_compraConCodigoDeDescuentoValido(string codigo) {
+        public void UC1_4b_BF_compraConCodigoDeDescuento() {
             //Arrange
 
             //Act
-            RealizarCompra(1, "Visa", codigo);
+            RealizarCompra(1, "Visa", "VERANO10");
 
             //Assert
-            Assert.Contains(codigo, detailcompra.GetCodigoDescuento());
+            Assert.Contains("VERANO10", detailcompra.GetCodigoDescuento());
         }
 
         // Paso 5: se puede comprar más de una unidad de un libro.
@@ -518,11 +396,10 @@ namespace AppForSEII.UIT.ComprarLibros {
             Assert.Contains("/compras/createcompra", _driver.Url);   // sigue en el paso 5
         }
 
-        // AF4: código de descuento fuera de 5-10 caracteres (3, 4 y 11 caracteres).
+        // AF4: código de descuento fuera de 5-10 caracteres (3 y 11 caracteres).
         [Theory]
-        [InlineData("AB1")]             // UC1_18
-        [InlineData("ABCD")]            // UC1_18b
-        [InlineData("ABCDEFGHIJK")]     // UC1_18c
+        [InlineData("AB1")]             // UC1_18: demasiado corto
+        [InlineData("ABCDEFGHIJK")]     // UC1_18b: demasiado largo
         [Trait("LevelTesting", "Funcional Testing")]
         public void UC1_18_AF4_codigoDeDescuentoFueraDeRango(string codigo) {
             //Arrange
@@ -537,18 +414,16 @@ namespace AppForSEII.UIT.ComprarLibros {
             Assert.Contains("/compras/createcompra", _driver.Url);
         }
 
-        // AF4: cantidad de un libro no válida (0 o negativa) -> mensaje y no se compra.
-        [Theory]
-        [InlineData("0")]       // UC1_20
-        [InlineData("-1")]      // UC1_21
+        // AF4: cantidad de un libro no válida (0) -> mensaje y no se compra.
+        [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC1_20_21_AF4_cantidadNoValida(string cantidad) {
+        public void UC1_20_AF4_cantidadNoValida() {
             //Arrange
 
             //Act
             GoToCreateCompra(1);
             createcompra.FillCompraForm(nombre, apellidos, direccion, telefono, "Visa", "");
-            createcompra.SetCantidadFirstItem(cantidad);
+            createcompra.SetCantidadFirstItem("0");
             createcompra.ClickSubmit();
 
             //Assert

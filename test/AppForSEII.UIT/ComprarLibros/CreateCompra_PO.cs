@@ -99,13 +99,6 @@ namespace AppForSEII.UIT.ComprarLibros {
 
         public int GetNumberOfItems() => _driver.FindElements(_filasBy).Count;
 
-        // Títulos de las columnas de la tabla de libros
-        public List<string> GetCabeceras() {
-            WaitForBeingVisible(By.CssSelector("#TableOfCompraItems thead th"));
-            return _driver.FindElements(By.CssSelector("#TableOfCompraItems thead th"))
-                          .Select(th => th.Text.Trim()).ToList();
-        }
-
         public string GetPrecioTotalText() {
             WaitForBeingVisible(_precioTotalBy);
             return _driver.FindElement(_precioTotalBy).Text;
