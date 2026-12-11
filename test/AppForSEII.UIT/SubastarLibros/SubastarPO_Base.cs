@@ -96,15 +96,21 @@ namespace AppForSEII.UIT.SubastarLibros
         protected bool CheckTable(List<string[]> expectedRows, By table)
             => WaitUntilTrue(() => CheckBodyTable(expectedRows, table));
 
-        protected bool FieldEquals(By by, string expected)
-            => WaitUntilTrue(() => _driver.FindElement(by).Text.Trim() == expected);
-
         public bool PageContainsText(string text)
             => WaitUntilTrue(() => _driver.PageSource.Contains(text));
 
-        // diálogo modal (Dialog.razor): de confirmación (Save / Don't Save) o de error (OK)
-        public bool CheckDialogText(string expected)
-            => WaitUntilTrue(() => _driver.FindElement(By.ClassName("modal-body")).Text.Contains(expected));
+        // Mensaje del diálogo modal (Dialog.razor). Se espera a que el título del diálogo sea "caption"
+        // ("Error!" para los errores, "Subasta de libros" para la confirmación), así no se lee por error
+        // el texto de un diálogo anterior que todavía se está cerrando.
+        // Devuelve el texto para compararlo con Assert.Equal (como GetMessageError en AppForMovies):
+        // si el test falla, xUnit muestra el mensaje esperado y el que realmente salió.
+        public string GetDialogText(string caption = "Error!")
+            => Retry(() =>
+            {
+                var titulo = _driver.FindElement(By.ClassName("modal-title"));
+                if (!titulo.Displayed || titulo.Text.Trim() != caption) return null;
+                return _driver.FindElement(By.ClassName("modal-body")).Text.Trim();
+            });
 
         public void PressDialogOk() => ClickWhenReady(By.Id("Button_DialogOK"));
 

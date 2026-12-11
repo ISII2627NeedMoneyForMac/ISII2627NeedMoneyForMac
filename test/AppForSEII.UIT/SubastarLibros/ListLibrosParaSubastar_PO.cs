@@ -64,9 +64,8 @@ namespace AppForSEII.UIT.SubastarLibros
         public bool IsLibroNotInListaPujas(string titulo)
             => WaitUntilTrue(() => !ExistsNow(ById($"LibroSelected_{titulo}")));
 
-        // el botón muestra "Lista de pujas: X €"
-        public bool CheckPrecioListaPujas(string precio)
-            => WaitUntilTrue(() => _driver.FindElement(_showListaPujasBy).Text.Contains(precio));
+        // texto del botón de la lista de pujas, p. ej. "Lista de pujas: 2,00 €"
+        public string GetTextoListaPujas() => TextWhenReady(_showListaPujasBy);
 
         // la lista de pujas debe estar abierta (OpenListaPujas)
         public void SetPrecioPuja(string titulo, string precioPuja)

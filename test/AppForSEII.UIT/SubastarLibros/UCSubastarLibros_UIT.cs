@@ -20,7 +20,9 @@ namespace AppForSEII.UIT.SubastarLibros
         private const string apellidos = "García López";
         private const string telefono = "600123456";
         private const string descripcion = "Libros en muy buen estado, sin subrayar";
-        private const string confirmacion = "¿Quieres continuar con la subasta";
+        // títulos de los diálogos de Dialog.razor y mensaje completo del de confirmación
+        private const string tituloConfirmacion = "Subasta de libros";
+        private const string confirmacion = "¿Quieres continuar con la subasta de los libros seleccionados?";
 
         public UCSubastarLibros_UIT(ITestOutputHelper output) : base(output)
         {
@@ -49,6 +51,9 @@ namespace AppForSEII.UIT.SubastarLibros
         // la web muestra los precios con ToString("N2") en la cultura de la máquina ("25,00")
         private static string Precio(decimal precio) => precio.ToString("N2");
 
+        // la fecha de la subasta la pone la API: debe ser la de hoy
+        private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Now);
+
         [Theory]
         [InlineData("Visa")]
         [InlineData("GooglePay")]
@@ -56,53 +61,67 @@ namespace AppForSEII.UIT.SubastarLibros
         [Trait("LevelTesting", "Funcional Testing")]
         public void UC3_1_2_3_FB_subastarConCadaMetodoDePago(string metodoPago)
         {
+            //Arrange: resumen completo que esperamos ver (libros ordenados por título)
+            var expected = new ResumenSubasta(nombre, apellidos, telefono, metodoPago, Hoy, Precio(55) + " €",
+                new List<LibroSubastado> {
+                    new LibroSubastado(titulo1, autor1, Precio(25) + " €", descripcion),
+                    new LibroSubastado(titulo2, autor2, Precio(30) + " €", descripcion) });
+
+            //Act
             GoToCreateSubasta(titulo1, titulo2);
             createSubasta.FillInSubastaInfo(nombre, apellidos, telefono, metodoPago, descripcion);
             createSubasta.SetPrecioPuja(titulo1, "25");
             createSubasta.SetPrecioPuja(titulo2, "30");
             createSubasta.PressConfirmarPujas();
-            Assert.True(createSubasta.CheckDialogText(confirmacion));
+            Assert.Equal(confirmacion, createSubasta.GetDialogText(tituloConfirmacion));
             createSubasta.ConfirmDialog();
 
-            Assert.True(detailSubasta.CheckSubastaInfo(nombre, apellidos, telefono, metodoPago));
-            Assert.True(detailSubasta.CheckFechaSubasta(DateTime.Now));
-            Assert.True(detailSubasta.CheckPrecioSubasta(Precio(55) + " €"));
-            Assert.True(detailSubasta.CheckLibrosSubastados(new List<string[]> {
-                new string[] { titulo1, autor1, Precio(25) + " €", descripcion },
-                new string[] { titulo2, autor2, Precio(30) + " €", descripcion } }));
+            //Assert: el resumen que muestra la web es igual al esperado
+            Assert.Equal(expected, detailSubasta.GetResumen());
         }
 
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
         public void UC3_4_FB_subastarSinDescripcion()
         {
+            //Arrange: sin descripción la columna Descripción sale vacía
+            var expected = new ResumenSubasta(nombre, apellidos, telefono, "GooglePay", Hoy, Precio(12) + " €",
+                new List<LibroSubastado> { new LibroSubastado("Drácula", "Bram Stoker", Precio(12) + " €", "") });
+
+            //Act
             GoToCreateSubasta("Drácula");
             createSubasta.FillInSubastaInfo(nombre, apellidos, telefono, "GooglePay", "");
             createSubasta.SetPrecioPuja("Drácula", "12");
             createSubasta.PressConfirmarPujas();
             createSubasta.ConfirmDialog();
 
-            Assert.True(detailSubasta.CheckSubastaInfo(nombre, apellidos, telefono, "GooglePay"));
-            Assert.True(detailSubasta.CheckLibrosSubastados(new List<string[]> {
-                new string[] { "Drácula", "Bram Stoker", Precio(12) + " €" } }));
+            //Assert
+            Assert.Equal(expected, detailSubasta.GetResumen());
         }
 
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
         public void UC3_5_FB_pujarMuestraLosLibrosSeleccionados()
         {
+            //Act
             InitialStepsForSubastarLibros_UIT();
             listLibros.SelectLibros(titulo1, titulo2);
-            Assert.True(listLibros.IsLibroInListaPujas(titulo1));
-            Assert.True(listLibros.IsLibroInListaPujas(titulo2));
-            Assert.True(listLibros.CheckPrecioListaPujas(Precio(2)));   // cada puja empieza en 1 €
 
+            //Assert (paso 3): los dos libros están en la lista de pujas y cada puja empieza en 1 €
+            Assert.True(listLibros.IsLibroInListaPujas(titulo1), $"{titulo1} debería estar en la lista de pujas");
+            Assert.True(listLibros.IsLibroInListaPujas(titulo2), $"{titulo2} debería estar en la lista de pujas");
+            Assert.Equal($"Lista de pujas: {Precio(2)} €", listLibros.GetTextoListaPujas());
+
+            //Act (paso 4)
             listLibros.PressPujar();
             createSubasta.WaitForCreateLoaded();
+
+            //Assert (paso 5): el formulario muestra título, autor y editorial de cada libro
             Assert.True(createSubasta.CheckListOfSubastaItems(new List<string[]> {
                 new string[] { titulo1, autor1, editorial1 },
-                new string[] { titulo2, autor2, editorial2 } }));
-            Assert.True(createSubasta.CheckPrecioTotal(Precio(2)));
+                new string[] { titulo2, autor2, editorial2 } }),
+                "Error: los libros del formulario no son los esperados");
+            Assert.Equal(Precio(2), createSubasta.GetPrecioTotal());
         }
 
         [Fact]
@@ -111,7 +130,7 @@ namespace AppForSEII.UIT.SubastarLibros
         {
             InitialStepsForSubastarLibros_UIT();
             listLibros.FilterLibros("Dune", "Todos");
-            Assert.True(listLibros.NoLibrosMessageShown());
+            Assert.True(listLibros.NoLibrosMessageShown(), "Dune no tiene stock: debería salir el mensaje de no hay libros");
         }
 
         // OJO: ejecutar antes dbo.Libros.Stock0.sql y después restaurar con dbo.Libros.Stock10.sql
@@ -121,9 +140,9 @@ namespace AppForSEII.UIT.SubastarLibros
         {
             Perform_login("peter@uclm.es", "OtherPass12$");
             listLibros.ClickWhenReady(By.Id("SubastarLibros"));
-            Assert.False(listLibros.WaitForLibrosCargados());
-            Assert.True(listLibros.NoLibrosMessageShown());
-            Assert.True(listLibros.IsPujarDisabled());
+            Assert.False(listLibros.WaitForLibrosCargados(), "No debería cargarse ningún libro");
+            Assert.True(listLibros.NoLibrosMessageShown(), "Debería salir el mensaje de no hay libros");
+            Assert.True(listLibros.IsPujarDisabled(), "Pujar debería estar deshabilitado");
         }
 
         [Theory]
@@ -136,7 +155,8 @@ namespace AppForSEII.UIT.SubastarLibros
             InitialStepsForSubastarLibros_UIT();
             listLibros.FilterLibros(filtroTitulo, filtroEditorial);
             Assert.True(listLibros.CheckListOfLibros(new List<string[]> {
-                new string[] { titulo, editorial, autor, tipoLibro } }));
+                new string[] { titulo, editorial, autor, tipoLibro } }),
+                $"Error: con los filtros '{filtroTitulo}' / '{filtroEditorial}' solo debería salir {titulo}");
         }
 
         [Fact]
@@ -145,7 +165,7 @@ namespace AppForSEII.UIT.SubastarLibros
         {
             InitialStepsForSubastarLibros_UIT();
             listLibros.FilterLibros("Fahrenheit", editorial1);   // Fahrenheit 451 no es de Planeta
-            Assert.True(listLibros.NoLibrosMessageShown());
+            Assert.True(listLibros.NoLibrosMessageShown(), "Ningún libro cumple los filtros: debería salir el mensaje");
         }
 
         [Fact]
@@ -154,7 +174,7 @@ namespace AppForSEII.UIT.SubastarLibros
         {
             InitialStepsForSubastarLibros_UIT();
             listLibros.FilterLibros("", "Alianza");
-            Assert.True(listLibros.CheckAllRowsContain("Alianza"));
+            Assert.True(listLibros.CheckAllRowsContain("Alianza"), "Todas las filas deberían ser de la editorial Alianza");
         }
 
         [Theory]
@@ -169,9 +189,9 @@ namespace AppForSEII.UIT.SubastarLibros
             listLibros.SetPrecioPuja(titulo1, precioPuja);
             listLibros.PressPujar();
 
-            Assert.True(listLibros.CheckDialogText("El precio de la puja debe ser un número entero mayor que 0"));
+            Assert.Equal("El precio de la puja debe ser un número entero mayor que 0", listLibros.GetDialogText());
             listLibros.PressDialogOk();
-            Assert.True(listLibros.IsListLibrosPage());   // se vuelve al paso 2
+            Assert.True(listLibros.IsListLibrosPage(), "Debería volver al paso 2 (lista de libros)");
         }
 
         [Fact]
@@ -182,8 +202,9 @@ namespace AppForSEII.UIT.SubastarLibros
             createSubasta.RemoveLibro(titulo2);
 
             Assert.True(createSubasta.CheckListOfSubastaItems(new List<string[]> {
-                new string[] { titulo1, autor1, editorial1 } }));
-            Assert.True(createSubasta.CheckPrecioTotal(Precio(1)));
+                new string[] { titulo1, autor1, editorial1 } }),
+                $"Error: tras quitar {titulo2} solo debería quedar {titulo1}");
+            Assert.Equal(Precio(1), createSubasta.GetPrecioTotal());
         }
 
         [Fact]
@@ -199,7 +220,8 @@ namespace AppForSEII.UIT.SubastarLibros
             createSubasta.WaitForCreateLoaded();
 
             Assert.True(createSubasta.CheckListOfSubastaItems(new List<string[]> {
-                new string[] { titulo1, autor1, editorial1 } }));
+                new string[] { titulo1, autor1, editorial1 } }),
+                $"Error: tras modificar la lista de pujas solo debería quedar {titulo1}");
         }
 
         [Fact]
@@ -224,8 +246,8 @@ namespace AppForSEII.UIT.SubastarLibros
             createSubasta.FillInSubastaInfo(nombre, apellidos, telefono, "Visa", "");
             createSubasta.PressConfirmarPujas();
 
-            Assert.True(createSubasta.NoLibrosMessageShown());
-            Assert.True(createSubasta.CheckDialogText("Error! Debes incluir al menos un libro en la subasta"));
+            Assert.True(createSubasta.NoLibrosMessageShown(), "Debería salir el mensaje de que no hay libros");
+            Assert.Equal("Error! Debes incluir al menos un libro en la subasta", createSubasta.GetDialogText());
         }
 
         // viaApi = true: la página deja continuar y es la API la que rechaza el dato al confirmar
@@ -242,10 +264,10 @@ namespace AppForSEII.UIT.SubastarLibros
             createSubasta.PressConfirmarPujas();
             if (viaApi)
             {
-                Assert.True(createSubasta.CheckDialogText(confirmacion));
+                Assert.Equal(confirmacion, createSubasta.GetDialogText(tituloConfirmacion));
                 createSubasta.ConfirmDialog();
             }
-            Assert.True(createSubasta.CheckDialogText(expectedError), $"Error esperado: {expectedError}");
+            Assert.Equal(expectedError, createSubasta.GetDialogText());
         }
 
         public static IEnumerable<object[]> TestCasesFor_UC3_21_22_23_AF5()
@@ -278,15 +300,16 @@ namespace AppForSEII.UIT.SubastarLibros
             createSubasta.SetPrecioPuja(titulo1, "20");
             createSubasta.PressConfirmarPujas();
             createSubasta.CancelDialog();   // "Don't Save": se vuelve al paso 5 para corregir los datos
-            Assert.True(createSubasta.IsDialogClosed());
+            Assert.True(createSubasta.IsDialogClosed(), "El diálogo de confirmación debería cerrarse");
 
             createSubasta.FillInSubastaInfo(nombre, apellidos, telefono, "PayPal", descripcion);
             createSubasta.PressConfirmarPujas();
             createSubasta.ConfirmDialog();
 
-            Assert.True(detailSubasta.CheckSubastaInfo(nombre, apellidos, telefono, "PayPal"));
-            Assert.True(detailSubasta.CheckLibrosSubastados(new List<string[]> {
-                new string[] { titulo1, autor1, Precio(20) + " €", descripcion } }));
+            //Assert: el resumen tiene los datos corregidos (nombre y método de pago) y la puja de 20 €
+            var expected = new ResumenSubasta(nombre, apellidos, telefono, "PayPal", Hoy, Precio(20) + " €",
+                new List<LibroSubastado> { new LibroSubastado(titulo1, autor1, Precio(20) + " €", descripcion) });
+            Assert.Equal(expected, detailSubasta.GetResumen());
         }
     }
 }
