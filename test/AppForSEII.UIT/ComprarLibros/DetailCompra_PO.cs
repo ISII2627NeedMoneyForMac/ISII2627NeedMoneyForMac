@@ -27,7 +27,6 @@ namespace AppForSEII.UIT.ComprarLibros {
         private By _fechaCompraBy = By.Id("FechaCompra");
         private By _precioTotalBy = By.Id("PrecioTotal");
         // tabla de libros comprados: columnas = título, género, editorial, precio, cantidad
-        private By _tablaLibrosBy = By.Id("LibrosComprados");
         // cuando la compra no existe la página solo pinta un <p> con el mensaje de error
         private By _errorBy = By.CssSelector("p");
 
@@ -73,7 +72,10 @@ namespace AppForSEII.UIT.ComprarLibros {
         // Datos de la compra
         public string GetCodigoDescuento() => ReadText(_codigoDescuentoBy);   // "Sin código" si no hay
         public string GetPrecioTotal()     => ReadText(_precioTotalBy);
-        public DateTime GetFechaCompra()   => DateTime.Parse(ReadText(_fechaCompraBy));
+
+        // Fecha de la compra tal y como la pinta DetailCompra.razor: dd/MM/yyyy HH:mm:ss
+        public DateTime GetFechaCompra() =>
+            DateTime.ParseExact(ReadText(_fechaCompraBy).Trim(), "dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
 
         // Cantidad (columna 5) del primer libro de la compra
         public string GetCantidadFirstRow() =>
@@ -86,11 +88,13 @@ namespace AppForSEII.UIT.ComprarLibros {
                                    ReadText(_telefonoBy), ReadText(_metodoPagoBy));
         }
 
-        // true si la tabla de libros comprados tiene exactamente esas filas.
-        // Cada fila esperada: { título, género, editorial, precio + " €", cantidad }
-        public bool CheckListOfLibros(List<string[]> expectedLibros) {
+        // Texto de cada fila de la tabla de libros comprados (título, género, editorial, precio, cantidad)
+        public List<string> GetFilasLibros() {
             WaitForDetailLoaded();
-            return CheckBodyTable(expectedLibros, _tablaLibrosBy);
+            var wait = new WebDriverWait(_driver, TimeSpan.FromSeconds(30));
+            wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
+            return wait.Until(d => d.FindElements(By.CssSelector("#LibrosComprados tbody tr"))
+                                    .Select(f => f.Text.Trim()).ToList());
         }
 
         // Devuelve el mensaje "Error! ..." cuando la compra no existe.
