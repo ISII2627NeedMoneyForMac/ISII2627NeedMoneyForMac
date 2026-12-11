@@ -24,7 +24,6 @@ namespace AppForSEII.UIT.ComprarLibros {
         private By _telefonoBy = By.Id("Telefono");
         private By _metodoPagoBy = By.Id("MetodoPago");
         private By _codigoDescuentoBy = By.Id("CodigoDescuento");
-        private By _fechaCompraBy = By.Id("FechaCompra");
         private By _precioTotalBy = By.Id("PrecioTotal");
         // tabla de libros comprados: columnas = título, género, editorial, precio, cantidad
         // cuando la compra no existe la página solo pinta un <p> con el mensaje de error
