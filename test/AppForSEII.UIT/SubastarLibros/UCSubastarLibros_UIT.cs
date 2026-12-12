@@ -16,6 +16,11 @@ namespace AppForSEII.UIT.SubastarLibros
         private const string editorial2 = "Minotauro";
         private const string autor2 = "Ray Bradbury";
 
+        // tercer libro (otra editorial), por si el escenario pide más libros o filtrar por otra editorial
+        private const string titulo3 = "Drácula";
+        private const string editorial3 = "Alianza";
+        private const string autor3 = "Bram Stoker";
+
         private const string nombre = "Pedro";
         private const string apellidos = "García López";
         private const string telefono = "600123456";
@@ -47,6 +52,32 @@ namespace AppForSEII.UIT.SubastarLibros
             listLibros.PressPujar();
             createSubasta.WaitForCreateLoaded();
         }
+
+        // FB pasos 5 y 6 + confirmación: rellena el formulario, pone la puja de cada libro y confirma.
+        // Es el "continúa hasta el final del Flujo Básico" de los escenarios. Ejemplo:
+        //   CompletarSubasta("Visa", descripcion, (titulo1, 25), (titulo2, 30));
+        // desc = "" -> sin descripción (es opcional)
+        private void CompletarSubasta(string metodoPago, string desc, params (string Titulo, int Puja)[] pujas)
+        {
+            createSubasta.WaitForCreateLoaded();
+            createSubasta.FillInSubastaInfo(nombre, apellidos, telefono, metodoPago, desc);
+            foreach (var p in pujas)
+                createSubasta.SetPrecioPuja(p.Titulo, p.Puja.ToString());
+            createSubasta.PressConfirmarPujas();
+            Assert.Equal(confirmacion, createSubasta.GetDialogText(tituloConfirmacion));
+            createSubasta.ConfirmDialog();
+        }
+
+        // FB paso 7: resumen que esperamos ver. Indica solo los libros que deben QUEDAR en la subasta
+        // con su puja: el total (suma de pujas) y el orden por título los calcula el método. Ejemplo:
+        //   ResumenEsperado("Visa", descripcion, (titulo2, autor2, 30));
+        private static ResumenSubasta ResumenEsperado(string metodoPago, string desc,
+            params (string Titulo, string Autor, int Puja)[] libros)
+            => new ResumenSubasta(nombre, apellidos, telefono, metodoPago, Hoy,
+                Precio(libros.Sum(l => l.Puja)) + " €",
+                libros.OrderBy(l => l.Titulo)
+                      .Select(l => new LibroSubastado(l.Titulo, l.Autor, Precio(l.Puja) + " €", desc))
+                      .ToList());
 
         // la web muestra los precios con ToString("N2") en la cultura de la máquina ("25,00")
         private static string Precio(decimal precio) => precio.ToString("N2");
