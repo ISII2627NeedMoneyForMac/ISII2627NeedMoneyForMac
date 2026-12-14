@@ -329,6 +329,8 @@ namespace AppForSEII.UIT.ComprarLibros {
             Assert.Equal(esperado, detailcompra.GetDatosCompra());
         }
 
+        
+
         // Flujo básico con código de descuento opcional (8 caracteres, válido).
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
@@ -431,6 +433,7 @@ namespace AppForSEII.UIT.ComprarLibros {
             Assert.Contains("/compras/createcompra", _driver.Url);
         }
 
+
         // AF5: "Modificar libros" vuelve al paso 2 sin perder lo escrito; al volver
         // a comprar siguen todos los datos y hay un libro más.
         [Fact]
@@ -451,6 +454,54 @@ namespace AppForSEII.UIT.ComprarLibros {
             Assert.Equal(2, createcompra.GetNumberOfItems());
             var esperado = new DatosFormulario(nombre, apellidos, direccion, telefono, "VERANO10");
             Assert.Equal(esperado, createcompra.GetDatosFormulario());
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UCExamenBF_AF1_AF1_AF3()
+        {
+            //Arrange 
+            InitialStepsForComprarLibros_UIT();
+            listlibros.WaitForLibrosLoaded();
+
+            //Act
+            listlibros.FilterByFirstGenre();
+            listlibros.SelectLibroByPosition(1);
+            string titulo1 = listlibros.GetTituloLibroByPosition(1);
+
+            listlibros.FilterByPrice("10", "30");
+            string titulo2;
+            decimal precio2;
+
+            if(listlibros.GetTituloLibroByPosition(1) != titulo1)
+            {
+                titulo2 = listlibros.GetTituloLibroByPosition(1);
+                listlibros.SelectLibroByPosition(1);
+                precio2 = DetailCompra_PO.ParsePrecio(listlibros.GetPrecioLibroByPosition(1));
+            }
+            else
+            {
+                titulo2 = listlibros.GetTituloLibroByPosition(2);
+                listlibros.SelectLibroByPosition(2);
+                precio2 = DetailCompra_PO.ParsePrecio(listlibros.GetPrecioLibroByPosition(2));
+            }
+
+            listlibros.OpenCart();
+            listlibros.RemoveLibroFromCart(titulo1);
+
+            listlibros.ClickComprarLibros();
+            createcompra.WaitForCreateLoaded();
+            createcompra.FillCompraForm(nombre, apellidos, direccion, telefono, "Visa", "");
+            createcompra.ConfirmCompra();
+            detailcompra.WaitForDetailLoaded();
+
+
+            //Assert
+            var filas = detailcompra.GetFilasLibros();
+            Assert.Single(filas);
+            Assert.Contains(titulo2, filas[0]);
+            Assert.DoesNotContain(titulo1, filas[0]);
+            Assert.Equal(precio2, DetailCompra_PO.ParsePrecio(detailcompra.GetPrecioTotal()));
         }
     }
 }
