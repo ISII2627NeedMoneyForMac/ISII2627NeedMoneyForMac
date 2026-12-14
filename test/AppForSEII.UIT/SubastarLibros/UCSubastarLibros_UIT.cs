@@ -21,6 +21,10 @@ namespace AppForSEII.UIT.SubastarLibros
         private const string editorial3 = "Alianza";
         private const string autor3 = "Bram Stoker";
 
+        private const string tituloprueba = "Así habló Zaratustra";
+        private const string editorialprueba = "Alianza";
+        private const string autorprueba = "Friedrich Nietzsche";
+
         private const string nombre = "Pedro";
         private const string apellidos = "García López";
         private const string telefono = "600123456";
@@ -341,6 +345,30 @@ namespace AppForSEII.UIT.SubastarLibros
             var expected = new ResumenSubasta(nombre, apellidos, telefono, "PayPal", Hoy, Precio(20) + " €",
                 new List<LibroSubastado> { new LibroSubastado(titulo1, autor1, Precio(20) + " €", descripcion) });
             Assert.Equal(expected, detailSubasta.GetResumen());
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void testexamen()
+        {
+            
+            var expected = ResumenEsperado("Visa", descripcion, (tituloprueba, autorprueba, 25)); //Definimos la subasta esperada
+
+            InitialStepsForSubastarLibros_UIT();  //Logueamos y nos dirigimos a la lista de libros a subastar
+            listLibros.FilterLibros(titulo1, "Todos");   //Filtro por titulo
+            listLibros.AddLibro(titulo1);   //Añado libro
+            listLibros.FilterLibros("", editorialprueba);   //Filtro por editorial
+            listLibros.AddLibro(tituloprueba);  //Añado libro
+            listLibros.PressPujar();    //Pulso pujar
+            createSubasta.WaitForCreateLoaded();    //Espero
+            createSubasta.RemoveLibro(titulo1);     //Quito el primer libro
+            createSubasta.FillInSubastaInfo(nombre, apellidos, telefono, "Visa", descripcion); //Añado los datos de la subasta
+            createSubasta.SetPrecioPuja(tituloprueba, "25");  //Añado la puja
+            createSubasta.PressConfirmarPujas();    //Confirmo la puja
+            createSubasta.ConfirmDialog();      //Confirmo el dialogo
+
+            Assert.Equal(expected, detailSubasta.GetResumen());   //Comparo la subasta esperada con la creada
+
         }
     }
 }
