@@ -427,5 +427,30 @@ namespace AppForSEII.UIT.ReposicionLibros
             Assert.Equal(expectedDatos, createReposicion.GetDatos());
             Assert.Equal(expectedItems, createReposicion.GetItems());
         }
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_27_FiltrosAutoryGeneroCarrritoReponer()
+        {
+            //Arrange: datos que se escriben antes de volver a la lista
+		    var expected = new ReposicionRecibo("Pedro", "García López", "600123456", "Visa", "",
+            DateOnly.FromDateTime(DateTime.Now), 26.84m, // Clean Code: 15,86 x 2 unidades
+            new List<ReciboLibro> { new ReciboLibro(titulo2, autor2, 2) });
+            //Act
+            InitialStepsForReponerLibros_UIT();
+			listLibros.FilterLibros(autor1, "Todos"); // aqui he filtrao por autor, que es el paso 1
+			listLibros.SelectLibros(new[] { titulo1 }); // aqui añado un libro, paso2 
+			listLibros.FilterLibros("Todos", genero2); // aqui filtro por genero, paso 3
+			listLibros.SelectLibros(new[] { titulo2 }); // aqui añado otro libor, paso 4
+			listLibros.OpenCart(); // abro el carrito
+			listLibros.RemoveLibroFromCart(titulo1); // elimino el primer libro añadido, paso 5
+			Assert.True(listLibros.IsLibroNotInCart(titulo1)); // compruebo que el primero no esta y el otro si
+			Assert.True(listLibros.IsLibroInCart(titulo2));
+			listLibros.PressReponer(); // continuo con el flujo bascio para realizar un alquiler
+			createReposicion.FillInReposicionInfo("Pedro", "García", "López", "600123456", "Visa", "");
+			createReposicion.PressReponerLibros();
+			Assert.True(createReposicion.CheckDialogText("¿Quieres continuar con la reposición"));
+			createReposicion.ConfirmDialog();
+			Assert.Equal(expected, detailReposicion.GetRecibo());
+        }
     }
 }
