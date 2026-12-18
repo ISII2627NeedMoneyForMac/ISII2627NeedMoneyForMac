@@ -127,6 +127,9 @@ namespace AppForSEII.UT.ComprasController_test
             var compraLibroSinStock = NuevaCompra("peter@uclm.es", 1,
                 new List<CompraItemDTO> { Item(3, 1) });
 
+            var compraLibroCantidadImpar = NuevaCompra("peter@uclm.es", 1,
+                new List<CompraItemDTO> { Item(1, 5) });
+
             // Lista que almacena todos los casos de prueba y sus errores esperados.
             var allTests = new List<object[]>
             {             //entrada de CreateCompra - error esperado
@@ -137,6 +140,7 @@ namespace AppForSEII.UT.ComprasController_test
                 new object[] { compraLibroInexistente, "Error! El libro con id 99 no existe" },
                 new object[] { compraStockInsuficiente, "Error! No hay stock suficiente de 'Fundación' (disponible: 15)" },
                 new object[] { compraLibroSinStock, "Error! No hay stock suficiente de 'Dune' (disponible: 0)" },
+                new object[] { compraLibroCantidadImpar, "Error! No se puede comprar un numero impar de libros" },
             };
 
             // Devolvemos los casos para que xUnit pueda ejecutar el test con cada uno.
@@ -209,7 +213,7 @@ namespace AppForSEII.UT.ComprasController_test
             // - Método de pago con ID 1 (GooglePay).
             // - Código de descuento DESC10.
             var compraDTO = NuevaCompra("peter@uclm.es", 1,
-                new List<CompraItemDTO> { Item(1, 2), Item(2, 1) }, "DESC10");
+                new List<CompraItemDTO> { Item(1, 2), Item(2, 2) }, "DESC10");
 
             // Act: ejecutamos el método CreateCompra.
             // Guardamos el momento anterior y posterior para comprobar la fecha de compra.
@@ -237,14 +241,14 @@ namespace AppForSEII.UT.ComprasController_test
             // Usamos la fecha real devuelta por el controlador para que la comparación sea exacta.
             var expectedCompraDetailDTO = new ComprasDetailDTO(1, "Peter", "Jackson",
                 "Calle Mayor 1, Albacete", "612345678",
-                actualCompraDetailDTO.FechaCompra, 35.85m, "GooglePay", "DESC10",
+                actualCompraDetailDTO.FechaCompra, 51.8m, "GooglePay", "DESC10",
                 new List<CompraItemDTO>()
                 {
                     // Datos esperados del primer libro: 2 unidades de Fundación.
                     new CompraItemDTO(1, "Fundación", "Ciencia ficción", "Planeta", 9.95m, 2),
 
                     // Datos esperados del segundo libro: 1 unidad de Cien años de soledad.
-                    new CompraItemDTO(2, "Cien años de soledad", "Novela", "Planeta", 15.95m, 1),
+                    new CompraItemDTO(2, "Cien años de soledad", "Novela", "Planeta", 15.95m, 2),
                 });
 
             //comprobamos que el esperado y el actual son iguales
@@ -289,7 +293,7 @@ namespace AppForSEII.UT.ComprasController_test
 
             // Creamos una compra con una unidad de Fundación y el método de pago seleccionado.
             var compraDTO = NuevaCompra("peter@uclm.es", metodoPagoId,
-                new List<CompraItemDTO> { Item(1, 1) });
+                new List<CompraItemDTO> { Item(1, 2) });
 
             // Act: ejecutamos la creación de la compra.
             var result = await controller.CreateCompra(compraDTO);
