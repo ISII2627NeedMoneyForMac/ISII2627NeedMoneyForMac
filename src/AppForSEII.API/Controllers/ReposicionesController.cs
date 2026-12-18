@@ -8,6 +8,7 @@ using AppForSEII.API.Models;
 using Microsoft.AspNetCore.Mvc;
 // Aporta los métodos de EF Core como FirstOrDefaultAsync y SaveChangesAsync
 using Microsoft.EntityFrameworkCore;
+using Microsoft.VisualStudio.Web.CodeGenerators.Mvc.Templates.Blazor;
 
 // Espacio de nombres donde vive el controlador
 namespace AppForSEII.API.Controllers
@@ -213,7 +214,9 @@ public async Task<ActionResult> GetDetailsForReposiciones(int id)
             {
                 // Busca el libro del item en la lista ya cargada en memoria
                 var libro = libros.FirstOrDefault(l => l.Id == item.LibroId);
-
+                if(item.CantidadReposicion %2 == 0){ 
+                ModelState.AddModelError("Cantidad de Reposicion", "¡Error!, no se puede reponer un número par de libros");
+                }
                 // Si el libro no existe en la BD
                 if (libro == null)
                 {
@@ -237,6 +240,7 @@ public async Task<ActionResult> GetDetailsForReposiciones(int id)
                     item.PrecioReposicion = libro.PrecioReposicion;
                 }
             }
+        
 
             // si algún libro no existe
             // Si el bucle anterior generó errores
@@ -267,6 +271,7 @@ public async Task<ActionResult> GetDetailsForReposiciones(int id)
                 // Suma la cantidad repuesta al stock del libro
                 libro.Stock += item.CantidadReposicion;
             }
+          
 
             // Marca la reposición (y por cascada sus items y método de pago) para insertarla; aún no toca la BD
             _context.Add(reposicion);

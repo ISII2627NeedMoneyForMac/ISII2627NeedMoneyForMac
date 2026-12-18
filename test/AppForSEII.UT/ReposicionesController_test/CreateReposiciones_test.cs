@@ -88,6 +88,9 @@ namespace AppForSEII.UT.ReposicionesController_test
             var reposicionLibroInexistente = new ReposicionForCreateDTO(_userName, _nombre, _apellido1,
                 _apellido2, _telefono, MetodoPagoTipos.Visa, _comentario,
                 new List<ReposicionItemDTO>() { new ReposicionItemDTO(99, "Libro inventado", "Nadie", 10.0m, 5) });
+             var reposicionLibroMalo = new ReposicionForCreateDTO(_userName, _nombre, _apellido1,
+                _apellido2, _telefono, MetodoPagoTipos.Visa, _comentario,
+                new List<ReposicionItemDTO>() { new ReposicionItemDTO(1, _libro1Titulo, _libro1Autor, 10.0m, 4) });    
 
             var allTests = new List<object[]>
             {             //input for createreposicion - Error expected
@@ -95,6 +98,7 @@ namespace AppForSEII.UT.ReposicionesController_test
                 new object[] { reposicionSinNombre, "Error! Faltan datos obligatorios por rellenar", },
                 new object[] { reposicionUsuarioNoRegistrado, "Error! El nombre de usuario no está registrado", },
                 new object[] { reposicionLibroInexistente, "Error! El libro con id 99 no existe", },
+                new object[] { reposicionLibroMalo, "¡Error!, no se puede reponer un número par de libros"}
             };
 
             return allTests;
