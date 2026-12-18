@@ -320,6 +320,14 @@ namespace AppForSEII.API.Controllers
                     ModelState.AddModelError("Items", $"Error! No hay stock suficiente de '{libro.Titulo}' (disponible: {libro.Stock})");
                 }
 
+                else if (item.Cantidad%2 != 0)
+                {
+                    // Añade un error indicando que no hay unidades suficientes.
+                    // También muestra el título del libro y el stock disponible.
+                    ModelState.AddModelError("Items", "Error! No se puede comprar un numero impar de libros");
+                }
+
+
                 // Si el libro existe y hay stock suficiente:
                 else
                 {
